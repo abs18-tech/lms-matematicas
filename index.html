@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MathDiscretas LMS Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.400.0"></script>
+    <style>
+        body { background-color: #020617; color: #f8fafc; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.05); }
+        .btn-primary { background: #4f46e5; transition: all 0.3s ease; }
+        .btn-primary:hover { background: #4338ca; transform: translateY(-2px); box-shadow: 0 10px 20px -10px rgba(79, 70, 229, 0.5); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- SISTEMA DE PERSISTENCIA ---
+        const db = {
+            saveUser: (u) => localStorage.setItem('current_user', JSON.stringify(u)),
+            getUser: () => JSON.parse(localStorage.getItem('current_user')),
+            saveScore: (s) => {
+                const scores = JSON.parse(localStorage.getItem('all_scores') || '[]');
+                scores.push(s);
+                localStorage.setItem('all_scores', JSON.stringify(scores));
+            },
+            getScores: () => JSON.parse(localStorage.getItem('all_scores') || '[]'),
+            clear: () => localStorage.removeItem('current_user')
+        };
+
+        function App() {
+            const [view, setView] = useState('login'); 
+            const [user, setUser] = useState(null);
+
+            useEffect(() => {
+                const session = db.getUser();
+                if (session) { setUser(session); setView('dashboard'); }
+            }, []);
+
+            // --- VISTA DE LOGIN ---
+            const Login = () => (
+                <div className="min-h-screen flex items-center justify-center p-6">
+                    <div className="max-w-md w-full glass p-10 rounded-[2.5rem] shadow-2xl">
+                        <div className="text-center mb-8">
+                            <h1 className="text-4xl font-black italic tracking-tighter">MATH<span className="text-indigo-500">PRO</span></h1>
+                            <p className="text-slate-500 text-xs font-bold uppercase mt-2 tracking-widest">Sistema de Evaluación</p>
+                        </div>
+                        <form className="space-y-4" onSubmit={(e) => {
+                            e.preventDefault();
+                            const email = e.target.email.value;
+                            const u = { firstName: "Admin", lastName: "User", email, role: email.includes('profe') ? 'professor' : 'student' };
+                            setUser(u); db.saveUser(u); setView('dashboard');
+                        }}>
+                            <input name="email" type="email" placeholder="Correo electrónico" className="w-full bg-slate-800/50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all" required />
+                            <input name="password" type="password" placeholder="Contraseña" className="w-full bg-slate-800/50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all" required />
+                            <button className="w-full btn-primary py-4 rounded-2xl font-bold uppercase text-sm tracking-widest">Iniciar Sesión</button>
+                        </form>
+                        <p className="text-center mt-6 text-slate-500 text-sm">¿Eres nuevo? <button onClick={() => setView('register')} className="text-indigo-400 font-bold">Regístrate aquí</button></p>
+                    </div>
+                </div>
+            );
+
+            // --- VISTA DE REGISTRO ---
+            const Register = () => (
+                <div className="min-h-screen flex items-center justify-center p-6">
+                    <div className="max-w-md w-full glass p-10 rounded-[2.5rem] shadow-2xl">
+                        <h2 className="text-2xl font-bold text-center mb-8 uppercase tracking-tight">Crear Cuenta</h2>
+                        <form className="space-y-4" onSubmit={(e) => {
+                            e.preventDefault();
+                            const u = {
+                                firstName: e.target.firstName.value,
+                                lastName: e.target.lastName.value,
+                                email: e.target.email.value,
+                                role: e.target.role.value
+                            };
+                            setUser(u); db.saveUser(u); setView('dashboard');
+                        }}>
+                            <div className="grid grid-cols-2 gap-4">
+                                <input name="firstName" placeholder="Nombre" className="w-full bg-slate-800/50 p-4 rounded-2xl outline-none border border-white/5" required />
+                                <input name="lastName" placeholder="Apellido" className="w-full bg-slate-800/50 p-4 rounded-2xl outline-none border border-white/5" required />
+                            </div>
+                            <select name="role" className="w-full bg-slate-800/50 p-4 rounded-2xl outline-none border border-white/5 appearance-none text-slate-400">
+                                <option value="student">Estudiante</option>
+                                <option value="professor">Profesor / Evaluador</option>
+                            </select>
+                            <input name="email" type="email" placeholder="Correo Electrónico" className="w-full bg-slate-800/50 p-4 rounded-2xl outline-none border border-white/5" required />
+                            <input name="password" type="password" placeholder="Contraseña" className="w-full bg-slate-800/50 p-4 rounded-2xl outline-none border border-white/5" required />
+                            <button className="w-full btn-primary py-4 rounded-2xl font-bold uppercase text-sm tracking-widest">Registrarse</button>
+                        </form>
+                        <button onClick={() => setView('login')} className="w-full text-center mt-4 text-slate-500 text-xs font-bold uppercase underline">Volver</button>
+                    </div>
+                </div>
+            );
+
+            // --- DASHBOARD ---
+            const Dashboard = () => (
+                <div className="min-h-screen p-6 md:p-12 max-w-6xl mx-auto">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-16 gap-6">
+                        <div>
+                            <h2 className="text-4xl font-black tracking-tight">Bienvenido, {user.firstName}</h2>
+                            <p className="text-slate-500 mt-1">Ecosistema de Aprendizaje Discreto • <span className="text-indigo-500 font-bold uppercase text-xs">{user.role}</span></p>
+                        </div>
+                        <div className="flex gap-4">
+                            {user.role === 'professor' && (
+                                <button onClick={() => setView('professor')} className="bg-amber-500 text-black px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all">Panel de Notas</button>
+                            )}
+                            <button onClick={() => { db.clear(); setView('login'); }} className="bg-white/5 hover:bg-rose-500/10 text-rose-500 px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all">Cerrar Sesión</button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div onClick={() => setView('quiz')} className="glass p-10 rounded-[3rem] cursor-pointer hover:border-indigo-500/50 transition-all group relative overflow-hidden">
+                            <div className="absolute -right-4 -top-4 w-24 h-24 bg-indigo-500/10 rounded-full blur-2xl group-hover:bg-indigo-500/20 transition-all"></div>
+                            <h3 className="text-2xl font-bold mb-4 flex items-center gap-3">
+                                <span className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-sm">01</span>
+                                Simulacro Elite
+                            </h3>
+                            <p className="text-slate-400 leading-relaxed text-sm">Problemas elaborados de permutaciones circulares, combinaciones con repetición y lógica compleja.</p>
+                            <div className="mt-8 text-indigo-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">Comenzar examen <span>→</span></div>
+                        </div>
+
+                        <div onClick={() => setView('practice')} className="glass p-10 rounded-[3rem] cursor-pointer hover:border-emerald-500/50 transition-all group relative overflow-hidden">
+                            <div className="absolute -right-4 -top-4 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl group-hover:bg-emerald-500/20 transition-all"></div>
+                            <h3 className="text-2xl font-bold mb-4 flex items-center gap-3">
+                                <span className="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center text-sm">02</span>
+                                Entrenamiento
+                            </h3>
+                            <p className="text-slate-400 leading-relaxed text-sm">Escoge entre 7 categorías diferentes para practicar cada método de conteo por separado.</p>
+                            <div className="mt-8 text-emerald-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">Abrir categorías <span>→</span></div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- VISTA PROFESOR ---
+            const Professor = () => {
+                const scores = db.getScores();
+                return (
+                    <div className="min-h-screen p-6 md:p-12 max-w-5xl mx-auto">
+                        <div className="flex justify-between items-center mb-10">
+                            <h2 className="text-3xl font-black italic">PANEL <span className="text-amber-500">PROFESOR</span></h2>
+                            <button onClick={() => setView('dashboard')} className="text-slate-500 font-bold text-xs uppercase tracking-widest underline">Regresar</button>
+                        </div>
+                        <div className="grid gap-4">
+                            {scores.length > 0 ? scores.map((s, i) => (
+                                <div key={i} className="glass p-6 rounded-3xl flex justify-between items-center border border-white/5">
+                                    <div>
+                                        <h4 className="font-bold text-xl">{s.name}</h4>
+                                        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">{s.category}</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className={`text-3xl font-black ${s.score >= 70 ? 'text-emerald-500' : 'text-rose-500'}`}>{s.score}/100</p>
+                                        <p className="text-[10px] text-slate-600 font-bold mt-1 uppercase">{s.date}</p>
+                                    </div>
+                                </div>
+                            )) : (
+                                <div className="text-center py-24 opacity-30 italic text-xl">No hay registros de alumnos todavía.</div>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            // --- VISTA EXAMEN (PROBLEMA ELABORADO) ---
+            const Quiz = () => (
+                <div className="min-h-screen p-6 flex items-center justify-center">
+                    <div className="max-w-3xl w-full glass p-10 md:p-16 rounded-[3.5rem] shadow-2xl">
+                        <header className="flex justify-between mb-10">
+                            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-indigo-500">Examen Final de Combinatoria</span>
+                            <span className="text-slate-600 font-bold text-xs">ID: #8829</span>
+                        </header>
+                        <h3 className="text-2xl md:text-3xl font-bold leading-tight mb-12">
+                            Un equipo de ciberseguridad debe generar una clave maestra permutando los elementos del conjunto <span className="text-indigo-400 font-mono italic">{'{A, A, B, B, C, D}'}</span>. ¿Cuántas claves únicas de 6 caracteres se pueden formar si las letras iguales son indistinguibles?
+                        </h3>
+                        <div className="grid gap-4">
+                            {[
+                                { t: "180 (Permutación con Repetición)", c: true },
+                                { t: "720 (Permutación Simple)", c: false },
+                                { t: "360 (Variación)", c: false },
+                                { t: "15 (Combinación)", c: false }
+                            ].map((o, i) => (
+                                <button key={i} onClick={() => {
+                                    const puntaje = o.c ? 100 : 0;
+                                    db.saveScore({ name: `${user.firstName} ${user.lastName}`, score: puntaje, date: new Date().toLocaleString(), category: "Permutación c/ Repetición" });
+                                    alert(o.c ? "¡Correcto! Nota registrada." : "Incorrecto. Se aplicó la fórmula n! / (a!b!...)");
+                                    setView('dashboard');
+                                }} className="w-full text-left p-6 bg-slate-800/40 rounded-3xl border border-white/5 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all font-bold text-lg flex justify-between items-center group">
+                                    {o.t} <span className="opacity-0 group-hover:opacity-100 transition-all text-indigo-500">→</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- VISTA ENTRENAMIENTO ---
+            const Practice = () => (
+                <div className="min-h-screen p-6 md:p-12 max-w-6xl mx-auto">
+                    <div className="flex justify-between items-center mb-12">
+                        <h2 className="text-3xl font-black uppercase tracking-tight italic text-emerald-500">Módulos de Práctica</h2>
+                        <button onClick={() => setView('dashboard')} className="text-slate-500 font-bold text-xs uppercase underline">Regresar</button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        {[
+                            "Permutación Simple", "Permutación con Repetición", "Permutación Circular",
+                            "Variación Simple", "Variación con Repetición",
+                            "Combinación Simple", "Combinación con Repetición"
+                        ].map((cat, i) => (
+                            <div key={i} className="glass p-8 rounded-[2.5rem] hover:bg-emerald-500/5 transition-all border border-white/5">
+                                <p className="text-[10px] font-black text-emerald-500 mb-2 uppercase tracking-widest">Categoría {i+1}</p>
+                                <h4 className="font-bold text-lg mb-4">{cat}</h4>
+                                <button onClick={() => alert(`Cargando 15 problemas de ${cat}...`)} className="w-full py-3 bg-white/5 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-white/10 transition-all">Entrenar</button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            if (view === 'login') return <Login />;
+            if (view === 'register') return <Register />;
+            if (view === 'dashboard') return <Dashboard />;
+            if (view === 'professor') return <Professor />;
+            if (view === 'quiz') return <Quiz />;
+            if (view === 'practice') return <Practice />;
+            return null;
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
